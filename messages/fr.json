@@ -344,6 +344,7 @@
         "createWallet": "Créer un portefeuille"
     },
     "settings": {
+        "version": "Version",
         "title": "Paramètres",
         "subtitle": "Profil, apparence, langue et sessions actives.",
         "profile": "Profil",
