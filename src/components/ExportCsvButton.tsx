@@ -36,9 +36,15 @@ export function ExportCsvButton() {
   const [loading, setLoading] = useState(false);
   const [preset, setPreset] = useState<Preset>("thisMonth");
   const [range, setRange] = useState(presetRange("thisMonth"));
-  const [walletChoice, setWalletChoice] = useState<string>(currentWalletId ?? "all");
-
   const activeWallets = wallets.filter((w) => w.is_active);
+  const [selected, setSelected] = useState<string[]>(() =>
+    currentWalletId ? [currentWalletId] : activeWallets.map((w) => w.id)
+  );
+  const allSelected = activeWallets.length > 0 && activeWallets.every((w) => selected.includes(w.id));
+
+  function toggleWallet(id: string) {
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  }
 
   function choosePreset(p: Preset) {
     setPreset(p);
@@ -47,7 +53,7 @@ export function ExportCsvButton() {
 
   async function handleExport() {
     setLoading(true);
-    const walletIds = walletChoice === "all" ? activeWallets.map((w) => w.id) : [walletChoice];
+    const walletIds = activeWallets.map((w) => w.id).filter((id) => selected.includes(id));
     const res = await getExpensesForExport({ walletIds, from: range.from, to: range.to });
     setLoading(false);
     if (res.error || !res.rows || !res.members) {
@@ -67,11 +73,15 @@ export function ExportCsvButton() {
       category: t("columns.category"),
       essential: t("columns.essential"),
       paidBy: t("columns.paidBy"),
+      account: t("columns.account"),
       yes: t("yes"),
       no: t("no"),
     });
-    const walletLabel =
-      walletChoice === "all" ? "all-wallets" : (activeWallets.find((w) => w.id === walletChoice)?.name ?? "wallet");
+    const walletLabel = allSelected
+      ? "all-wallets"
+      : walletIds.length === 1
+        ? (activeWallets.find((w) => w.id === walletIds[0])?.name ?? "wallet")
+        : `${walletIds.length}-wallets`;
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -104,17 +114,25 @@ export function ExportCsvButton() {
         loading={loading}
       >
         <div className="space-y-4 pt-2 text-left">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-slate-700">{t("wallet")}</span>
-            <select className={inputClass} value={walletChoice} onChange={(e) => setWalletChoice(e.target.value)}>
-              <option value="all">{t("allWallets")}</option>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium text-slate-700">{t("wallet")}</legend>
+            <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-300 bg-white p-2">
+              <label className="flex items-center gap-2 border-b border-slate-200 pb-1 text-sm font-medium text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={() => setSelected(allSelected ? [] : activeWallets.map((w) => w.id))}
+                />
+                {t("allWallets")}
+              </label>
               {activeWallets.map((w) => (
-                <option key={w.id} value={w.id}>
+                <label key={w.id} className="flex items-center gap-2 text-sm text-slate-900">
+                  <input type="checkbox" checked={selected.includes(w.id)} onChange={() => toggleWallet(w.id)} />
                   {w.name}
-                </option>
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
           <div className="space-y-1">
             <span className="text-sm font-medium text-slate-700">{t("period")}</span>
             <div className="flex flex-wrap gap-2">

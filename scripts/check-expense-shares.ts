@@ -25,10 +25,22 @@ assert.deepEqual(
 );
 
 // CSV: quoting, empty share cells, yes/no
-const csv = buildExpensesCsv(
-  [{ walletName: "Home", date: "2026-01-11", description: 'Shop "A", Ltd', total: 40.99, category: "Groceries", subcategory: "Groceries", essential: true, paidBy: "Ann", shares: { a: 26.11 } }],
-  [{ id: "a", name: "Ann" }, { id: "b", name: "Ben" }],
-  { wallet: "W", description: "D", total: "T", date: "Dt", subcategory: "S", category: "C", essential: "E", paidBy: "P", yes: "Yes", no: "No" }
+const labels = { wallet: "W", description: "D", total: "T", date: "Dt", subcategory: "S", category: "C", essential: "E", paidBy: "P", account: "Acc", yes: "Yes", no: "No" };
+const basicRow = { walletName: "Home", date: "2026-01-11", description: 'Shop "A", Ltd', total: 40.99, category: "Groceries", subcategory: "Groceries", essential: true, paidBy: "Ann", account: null, shares: { a: 26.11 } };
+const members = [{ id: "a", name: "Ann" }, { id: "b", name: "Ben" }];
+
+// basic wallets only: no Account column
+assert.equal(
+  buildExpensesCsv([basicRow], members, labels),
+  '\uFEFFW,D,T,Ann,Ben,Dt,S,C,E,P\r\nHome,"Shop ""A"", Ltd",40.99,26.11,,2026-01-11,Groceries,Groceries,Yes,Ann'
 );
-assert.equal(csv, '\uFEFFW,D,T,Ann,Ben,Dt,S,C,E,P\r\nHome,"Shop ""A"", Ltd",40.99,26.11,,2026-01-11,Groceries,Groceries,Yes,Ann');
+
+// mixed with a full-tracking wallet: Account column, blank for the basic row
+const fullRow = { ...basicRow, walletName: "Work", description: "Fuel", total: 50, account: "Bank X", shares: {} };
+assert.equal(
+  buildExpensesCsv([basicRow, fullRow], members, labels),
+  '\uFEFFW,D,T,Ann,Ben,Dt,S,C,E,P,Acc\r\n' +
+    'Home,"Shop ""A"", Ltd",40.99,26.11,,2026-01-11,Groceries,Groceries,Yes,Ann,\r\n' +
+    "Work,Fuel,50.00,,,2026-01-11,Groceries,Groceries,Yes,Ann,Bank X"
+);
 console.log("ok");
