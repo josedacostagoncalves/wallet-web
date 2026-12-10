@@ -344,6 +344,7 @@
         "createWallet": "Crear cartera"
     },
     "settings": {
+        "version": "Versión",
         "title": "Configuración",
         "subtitle": "Perfil, apariencia, idioma y sesiones activas.",
         "profile": "Perfil",

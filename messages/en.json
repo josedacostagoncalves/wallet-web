@@ -344,6 +344,7 @@
         "createWallet": "Create wallet"
     },
     "settings": {
+        "version": "Version",
         "title": "Settings",
         "subtitle": "Profile, appearance, language, and active sessions.",
         "profile": "Profile",

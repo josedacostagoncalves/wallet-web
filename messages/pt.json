@@ -344,6 +344,7 @@
         "createWallet": "Criar carteira"
     },
     "settings": {
+        "version": "Versão",
         "title": "Definições",
         "subtitle": "Perfil, aspeto, idioma e sessões ativas nos dispositivos.",
         "profile": "Perfil",

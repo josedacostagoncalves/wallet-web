@@ -38,6 +38,11 @@ export default async function ProfileSettingsPage() {
       </p>
       <hr className="border-slate-200 dark:border-slate-700" />
       <DevicesSection />
+      {/* Vercel sets these at build time; shows which commit is live. */}
+      <p className="text-xs text-slate-400 dark:text-slate-500">
+        {t("version")}: {process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local"}
+        {process.env.VERCEL_GIT_COMMIT_REF ? ` (${process.env.VERCEL_GIT_COMMIT_REF})` : ""}
+      </p>
     </div>
   );
 }
