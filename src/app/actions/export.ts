@@ -5,7 +5,7 @@
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { expenseShares, type SplitMethod } from "@/lib/expense-shares";
 import { expenseIsEffectivelyEssential } from "@/lib/expense-essential";
-import { isSharedSplitWallet } from "@/lib/wallet-modes";
+import { isFullTrackingWallet, isSharedSplitWallet } from "@/lib/wallet-modes";
 import type { Wallet } from "@/lib/types";
 
 export type ExportExpenseRow = {
@@ -17,6 +17,8 @@ export type ExportExpenseRow = {
   subcategory: string;
   essential: boolean;
   paidBy: string;
+  /** Account the money left from; null for wallets that don't track accounts ("basic"). */
+  account: string | null;
   /** member id → share; empty for shared wallets that don't split. */
   shares: Record<string, number>;
 };
@@ -97,8 +99,9 @@ export async function getExpensesForExport(params: {
       const walletMembers = (members ?? []).filter((m) => m.wallet_id === wallet.id);
       const memberIds = walletMembers.map((m) => m.user_id as string);
       const isSplit = isSharedSplitWallet(wallet);
+      const tracksAccounts = isFullTrackingWallet(wallet);
 
-      const [expenses, categories] = await Promise.all([
+      const [expenses, categories, accounts] = await Promise.all([
         fetchAll<{
           id: string;
           date: string;
@@ -108,10 +111,11 @@ export async function getExpensesForExport(params: {
           is_essential: boolean | null;
           paid_by_member_id: string | null;
           split_method_override: string | null;
+          account_from_id: string | null;
         }>((a, b) =>
           supabase
             .from("transactions")
-            .select("id, date, amount, description, category_id, is_essential, paid_by_member_id, split_method_override")
+            .select("id, date, amount, description, category_id, is_essential, paid_by_member_id, split_method_override, account_from_id")
             .eq("wallet_id", wallet.id)
             .eq("type", "expense")
             .eq("status", "confirmed")
@@ -122,8 +126,13 @@ export async function getExpensesForExport(params: {
             .range(a, b)
         ),
         supabase.from("categories").select("id, name, parent_id, is_essential").eq("wallet_id", wallet.id),
+        tracksAccounts
+          ? supabase.from("accounts").select("id, name").eq("wallet_id", wallet.id)
+          : Promise.resolve({ data: [] as Array<{ id: string; name: string }>, error: null }),
       ]);
       if (categories.error) return { error: categories.error.message };
+      if (accounts.error) return { error: accounts.error.message };
+      const accountName = new Map((accounts.data ?? []).map((a) => [a.id as string, a.name as string]));
       const catById = new Map((categories.data ?? []).map((c) => [c.id as string, c]));
 
       const incomeByMonthAndMember = new Map<string, Map<string, number>>();
@@ -219,6 +228,7 @@ export async function getExpensesForExport(params: {
           subcategory: cat?.parent_id ? cat.name : categoryName, // same as old sheets when there's no subcategory
           essential: expenseIsEffectivelyEssential("expense", e.is_essential, cat ?? null),
           paidBy: e.paid_by_member_id ? (nameById.get(e.paid_by_member_id) ?? "") : "",
+          account: tracksAccounts ? (e.account_from_id ? (accountName.get(e.account_from_id) ?? "") : "") : null,
           shares: Object.fromEntries(Array.from(shares, ([id, v]) => [id, Math.round(v * 100) / 100])),
         });
       }

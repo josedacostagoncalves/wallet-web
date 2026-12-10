@@ -902,7 +902,8 @@
                 "subcategory": "Subcategory",
                 "category": "Category",
                 "essential": "Essential?",
-                "paidBy": "Paid by"
+                "paidBy": "Paid by",
+                "account": "Account"
             }
         }
     },

@@ -9,6 +9,7 @@ export type ExpensesCsvLabels = {
   category: string;
   essential: string;
   paidBy: string;
+  account: string;
   yes: string;
   no: string;
 };
@@ -18,13 +19,20 @@ function cell(v: string | number): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Same column order as the old yearly sheets, plus Wallet and Paid by. BOM so Excel reads accents. */
+/**
+ * Same column order as the old yearly sheets, plus Wallet and Paid by. BOM so Excel reads accents.
+ * Account column only appears when some row comes from a wallet that tracks accounts.
+ */
 export function buildExpensesCsv(
   rows: ExportExpenseRow[],
   members: Array<{ id: string; name: string }>,
   l: ExpensesCsvLabels
 ): string {
-  const header = [l.wallet, l.description, l.total, ...members.map((m) => m.name), l.date, l.subcategory, l.category, l.essential, l.paidBy];
+  const withAccount = rows.some((r) => r.account !== null);
+  const header = [
+    l.wallet, l.description, l.total, ...members.map((m) => m.name), l.date, l.subcategory, l.category, l.essential, l.paidBy,
+    ...(withAccount ? [l.account] : []),
+  ];
   const lines = rows.map((r) =>
     [
       r.walletName,
@@ -36,6 +44,7 @@ export function buildExpensesCsv(
       r.category,
       r.essential ? l.yes : l.no,
       r.paidBy,
+      ...(withAccount ? [r.account ?? ""] : []),
     ]
       .map(cell)
       .join(",")
