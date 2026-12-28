@@ -7,6 +7,7 @@ import {
     getIncomeReceiverMemberIdsForOrFilter,
     transactionsForWalletOrReceiverUserIncomes,
 } from "@/lib/income-scope";
+import { fetchAll } from "@/lib/fetch-all";
 
 type StatementRow = {
     category: string;
@@ -215,26 +216,22 @@ export async function getStatementsByCategory(
 
     // Fetch all transactions for the wallet in the date range with category info
     // Exclude transfers - only show income and expense
-    const txQuery = supabase
-        .from("transactions")
-        .select("id, date, type, amount, description, category_id, category:categories(id, name, parent_id)")
-        .eq("status", "confirmed")
-        .in("type", ["income", "expense"])
-        .gte("date", startDate)
-        .lte("date", endDate)
-        .order("date", { ascending: false });
-    if (user?.id && receiverIds) {
-        txQuery.or(transactionsForWalletOrReceiverUserIncomes(walletId, receiverIds));
-    } else {
-        txQuery.eq("wallet_id", walletId);
-    }
-
-    const { data: transactions, error } = await txQuery;
-
-    if (error) {
-        console.error("Error fetching transactions:", error);
-        return { income: [], expenses: [] };
-    }
+    // Errors propagate: the page shows them instead of an empty year.
+    const transactions = await fetchAll((from, to) => {
+        const txQuery = supabase
+            .from("transactions")
+            .select("id, date, type, amount, description, category_id, category:categories(id, name, parent_id)")
+            .eq("status", "confirmed")
+            .in("type", ["income", "expense"])
+            .gte("date", startDate)
+            .lte("date", endDate)
+            .order("date", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, to);
+        return user?.id && receiverIds
+            ? txQuery.or(transactionsForWalletOrReceiverUserIncomes(walletId, receiverIds))
+            : txQuery.eq("wallet_id", walletId);
+    });
 
     const incomeMap = new Map<string, StatementRow>();
     const expenseMap = new Map<string, StatementRow>();
@@ -365,21 +362,20 @@ export async function getSavingsInvestmentStatements(
         return [];
     }
     const categoryMap = buildCategoryMap(categoryRows);
-    const { data: transactions, error } = await supabase
-        .from("transactions")
-        .select("id, date, type, amount, description, category_id, category:categories(id, name, parent_id)")
-        .eq("wallet_id", walletId)
-        .eq("status", "confirmed")
-        .eq("type", "transfer")
-        .in("category_id", matchingCategoryIds)
-        .gte("date", startDate)
-        .lte("date", endDate)
-        .order("date", { ascending: false });
-
-    if (error) {
-        console.error("Error fetching savings/investments transactions:", error);
-        return [];
-    }
+    const transactions = await fetchAll((from, to) =>
+        supabase
+            .from("transactions")
+            .select("id, date, type, amount, description, category_id, category:categories(id, name, parent_id)")
+            .eq("wallet_id", walletId)
+            .eq("status", "confirmed")
+            .eq("type", "transfer")
+            .in("category_id", matchingCategoryIds)
+            .gte("date", startDate)
+            .lte("date", endDate)
+            .order("date", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, to)
+    );
 
     const transferMap = new Map<string, StatementRow>();
     (transactions as unknown as TransactionWithCategory[]).forEach((transaction) => {

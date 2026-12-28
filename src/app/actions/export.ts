@@ -7,6 +7,7 @@ import { expenseShares, type SplitMethod } from "@/lib/expense-shares";
 import { expenseIsEffectivelyEssential } from "@/lib/expense-essential";
 import { isFullTrackingWallet, isSharedSplitWallet } from "@/lib/wallet-modes";
 import type { Wallet } from "@/lib/types";
+import { fetchAll } from "@/lib/fetch-all";
 
 export type ExportExpenseRow = {
   walletName: string;
@@ -24,19 +25,6 @@ export type ExportExpenseRow = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const PAGE = 1000; // PostgREST default max rows per request
-
-async function fetchAll<T>(
-  query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await query(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < PAGE) return out;
-  }
-}
 
 function monthEnd(isoDate: string): string {
   const y = Number(isoDate.slice(0, 4));
