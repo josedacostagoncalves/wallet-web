@@ -53,6 +53,7 @@ export async function loadMoreHubConfirmedTransactions(offset: number): Promise<
     .eq("status", "confirmed")
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
+    .order("id", { ascending: true }) // unique sort, so chunks never overlap or skip rows
     .range(offset, fetchEnd);
   if (user?.id && incomeReceiverIds.length > 0) {
     confirmedQuery.or(transactionsForWalletOrReceiverUserIncomes(currentWalletId, incomeReceiverIds));
@@ -60,7 +61,7 @@ export async function loadMoreHubConfirmedTransactions(offset: number): Promise<
     confirmedQuery.eq("wallet_id", currentWalletId);
   }
 
-  const [{ data: accs }, { data: cats }, { data: txChunk }, { data: walletInfo }, { data: memberList }] =
+  const [{ data: accs }, { data: cats }, { data: txChunk, error: txError }, { data: walletInfo }, { data: memberList }] =
     await Promise.all([
       supabase.from("accounts").select("id, name").eq("wallet_id", currentWalletId),
       supabase.from("categories").select("id, name, parent_id").eq("wallet_id", currentWalletId),
@@ -72,6 +73,8 @@ export async function loadMoreHubConfirmedTransactions(offset: number): Promise<
         .single(),
       supabase.from("wallet_members").select("user_id, member_name").eq("wallet_id", currentWalletId),
     ]);
+
+  if (txError) return { rows: [], hasMore: false, error: txError.message };
 
   const raw = (txChunk ?? []) as unknown as HubTxRow[];
   const hasMore = raw.length > pageSize;

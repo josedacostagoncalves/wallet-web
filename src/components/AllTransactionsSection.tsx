@@ -235,6 +235,8 @@ export function AllTransactionsSection({
   const POPOVER_W = 320;
 
   const hubResetKey = `${confirmed.length}:${confirmed[0]?.id ?? ""}:${confirmed[confirmed.length - 1]?.id ?? ""}:${confirmedHubHasMore}`;
+  const hubResetKeyRef = useRef(hubResetKey);
+  hubResetKeyRef.current = hubResetKey;
   useEffect(() => {
     setExtraConfirmed([]);
     setHubHasMore(!!confirmedHubHasMore);
@@ -252,6 +254,8 @@ export function AllTransactionsSection({
     const offset = confirmed.length + extraConfirmed.length;
     try {
       const res = await loadMoreHubConfirmedTransactions(offset);
+      // The list was refreshed meanwhile, so this chunk's offset no longer fits.
+      if (hubResetKeyRef.current !== hubResetKey) return;
       if (res.error) {
         setHubError(true);
         return;
@@ -263,7 +267,13 @@ export function AllTransactionsSection({
     } finally {
       setHubLoading(false);
     }
-  }, [confirmed.length, extraConfirmed.length]);
+  }, [confirmed.length, extraConfirmed.length, hubResetKey]);
+
+  // Search runs over loaded rows only, so keep loading older ones until it covers everything.
+  const searchLoadingOlder = !!search.trim() && hubHasMore && !hubError;
+  useEffect(() => {
+    if (searchLoadingOlder && !hubLoading) void loadOlderConfirmed();
+  }, [searchLoadingOlder, hubLoading, loadOlderConfirmed]);
 
   const maxAmount = useMemo(() => {
     let max = 0;
@@ -1039,6 +1049,10 @@ export function AllTransactionsSection({
                   ),
                 })}
               </div>
+            ) : filtered.length === 0 && searchLoadingOlder ? (
+              <div className="p-6 text-xs text-slate-500" role="status">
+                {t("hubLoadingOlder")}
+              </div>
             ) : filtered.length === 0 ? (
               <div className="p-6 text-xs text-slate-500">
                 {t("noMatch", {
@@ -1386,24 +1400,6 @@ export function AllTransactionsSection({
                     </tfoot>
                   )}
                 </table>
-                {(hubHasMore || hubLoading || hubError) && (
-                  <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-2">
-                    {hubError && (
-                      <p className="text-sm text-red-600 dark:text-red-400 text-center">{t("hubLoadOlderError")}</p>
-                    )}
-                    {hubHasMore && (
-                      <button
-                        type="button"
-                        onClick={() => void loadOlderConfirmed()}
-                        disabled={hubLoading}
-                        className="px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60"
-                        aria-busy={hubLoading}
-                      >
-                        {hubLoading ? t("hubLoadingOlder") : t("hubLoadOlder", { count: TRANSACTIONS_HUB_CONFIRMED_PAGE_SIZE })}
-                      </button>
-                    )}
-                  </div>
-                )}
                 {!search.trim() && hasMoreByPeriod && (
                   <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center">
                     <button
@@ -1416,6 +1412,24 @@ export function AllTransactionsSection({
                   </div>
                 )}
               </>
+            )}
+            {(hubHasMore || hubLoading || hubError) && (
+              <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-2">
+                {hubError && (
+                  <p className="text-sm text-red-600 dark:text-red-400 text-center">{t("hubLoadOlderError")}</p>
+                )}
+                {hubHasMore && (
+                  <button
+                    type="button"
+                    onClick={() => void loadOlderConfirmed()}
+                    disabled={hubLoading}
+                    className="px-3 py-1.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60"
+                    aria-busy={hubLoading}
+                  >
+                    {hubLoading ? t("hubLoadingOlder") : t("hubLoadOlder", { count: TRANSACTIONS_HUB_CONFIRMED_PAGE_SIZE })}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </>
