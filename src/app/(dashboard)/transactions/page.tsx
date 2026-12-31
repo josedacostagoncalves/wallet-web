@@ -71,6 +71,7 @@ export default async function TransactionsPage() {
             .eq("status", "confirmed")
             .order("date", { ascending: false })
             .order("created_at", { ascending: false })
+            .order("id", { ascending: true }) // same sort as loadMoreHubConfirmedTransactions
             .limit(TRANSACTIONS_HUB_CONFIRMED_PAGE_SIZE + 1);
         if (user?.id && incomeReceiverIds.length > 0) {
             confirmedTxQuery.or(transactionsForWalletOrReceiverUserIncomes(currentWalletId, incomeReceiverIds));
